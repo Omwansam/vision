@@ -36,6 +36,10 @@ export function staticImageFallback(path) {
   const normalized = normalizeUploadPath(path)
   if (!normalized) return '/placeholder.svg'
 
+  if (normalized.startsWith('/uploads/') && !hasBundledStaticCopy(normalized)) {
+    return '/placeholder.svg'
+  }
+
   if (normalized.startsWith('/uploads/gallery/')) {
     return `/images/${normalized.slice('/uploads/gallery/'.length)}`
   }
@@ -67,15 +71,45 @@ export function handleUploadImageError(e) {
   img.src = '/placeholder.svg'
 }
 
+// Files that ship in public/ (seeded content). Anything else under /uploads/ was
+// uploaded through the admin and only exists on the backend's uploads volume.
+const BUNDLED_GALLERY_FILES = new Set([
+  'classroom-construction-1.jpg',
+  'classroom-construction-2.jpg',
+  'ecd-classroom.webp',
+  'ecd-mother-child.webp',
+  'flood-relief.jpg',
+  'food-relief-1.jpg',
+  'food-relief-2.jpg',
+  'hunger-relief.jpg',
+  'kids-eating.jpg',
+  'maternal-health-initiative.png',
+  'organized-relief.jpg',
+  'relief-distribution.jpg',
+])
+
+const BUNDLED_GENERAL_FILES = new Set([
+  'hero-team.jpg',
+  'gallery-1.jpg',
+  'gallery-2.jpg',
+  'gallery-3.jpg',
+  'vision-logo.png',
+  'vmg-logo.jpg',
+])
+
 function hasBundledStaticCopy(path) {
   const normalized = normalizeUploadPath(path)
   if (!normalized || normalized.startsWith('http://') || normalized.startsWith('https://')) {
     return false
   }
+  if (normalized.startsWith('/uploads/gallery/')) {
+    return BUNDLED_GALLERY_FILES.has(normalized.slice('/uploads/gallery/'.length))
+  }
+  if (normalized.startsWith('/uploads/general/')) {
+    return BUNDLED_GENERAL_FILES.has(normalized.slice('/uploads/general/'.length))
+  }
   return (
-    normalized.startsWith('/uploads/gallery/')
-    || normalized.startsWith('/uploads/general/')
-    || normalized.startsWith('/images/')
+    normalized.startsWith('/images/')
     || normalized.startsWith('/branding/')
     || normalized === '/hero-team.jpg'
     || normalized === '/gallery-1.jpg'

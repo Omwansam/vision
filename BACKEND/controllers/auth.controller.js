@@ -15,6 +15,7 @@ const publicUserSelect = {
   idType: true,
   idNumber: true,
   isActive: true,
+  mustChangePassword: true,
   lastLogin: true,
   createdAt: true,
   updatedAt: true,
@@ -42,6 +43,7 @@ function formatUser(user) {
     name: user.name,
     email: user.email,
     role: user.role,
+    mustChangePassword: Boolean(user.mustChangePassword),
   };
 }
 

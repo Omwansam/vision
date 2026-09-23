@@ -51,7 +51,10 @@ function UserGridCard({ item, onDelete }) {
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{item.email}</p>
             </div>
           </div>
-          <Badge variant={item.role} />
+          <div className="flex flex-col items-end gap-1">
+            <Badge variant={item.role} />
+            {item.mustChangePassword && <Badge variant="pending">Temp password</Badge>}
+          </div>
         </div>
       </div>
       <div className="flex flex-1 flex-col p-5">
@@ -220,7 +223,10 @@ export default function UsersPage() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={item.role} />
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Badge variant={item.role} />
+                      {item.mustChangePassword && <Badge variant="pending">Temp password</Badge>}
+                    </div>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {formatDateTime(item.lastLogin)}

@@ -13,6 +13,7 @@ const publicUserSelect = {
   idType: true,
   idNumber: true,
   isActive: true,
+  mustChangePassword: true,
   lastLogin: true,
   createdAt: true,
   updatedAt: true,
@@ -24,9 +25,19 @@ const adminUserListSelect = {
   email: true,
   role: true,
   isActive: true,
+  mustChangePassword: true,
   createdAt: true,
   lastLogin: true,
 };
+
+const MIN_PASSWORD_LENGTH = 8;
+
+function passwordError(password) {
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  }
+  return null;
+}
 
 function mapIdType(idType) {
   if (idType === null || idType === undefined || idType === '') return null;
@@ -92,10 +103,15 @@ const changePassword = asyncHandler(async (req, res) => {
     });
   }
 
-  if (typeof newPassword !== 'string' || newPassword.length < 6) {
+  const newPasswordError = passwordError(newPassword);
+  if (newPasswordError) {
+    return res.status(400).json({ success: false, error: `New ${newPasswordError.toLowerCase()}` });
+  }
+
+  if (newPassword === currentPassword) {
     return res.status(400).json({
       success: false,
-      error: 'New password must be at least 6 characters',
+      error: 'New password must be different from the current password',
     });
   }
 
@@ -112,7 +128,7 @@ const changePassword = asyncHandler(async (req, res) => {
   const hashedPassword = await bcrypt.hash(newPassword, 10);
   await prisma.user.update({
     where: { id: user.id },
-    data: { password: hashedPassword },
+    data: { password: hashedPassword, mustChangePassword: false },
   });
 
   res.status(200).json({ success: true, message: 'Password updated successfully' });
@@ -135,6 +151,11 @@ const createUser = asyncHandler(async (req, res) => {
     });
   }
 
+  const createPasswordError = passwordError(password);
+  if (createPasswordError) {
+    return res.status(400).json({ success: false, error: createPasswordError });
+  }
+
   const normalizedEmail = email.trim().toLowerCase();
   const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (existingUser) {
@@ -148,6 +169,8 @@ const createUser = asyncHandler(async (req, res) => {
       name: name.trim(),
       email: normalizedEmail,
       password: hashedPassword,
+      // The admin chose this password, so the user must replace it on first login.
+      mustChangePassword: true,
       role,
       dob: dob ? new Date(dob) : null,
       country: country || null,
@@ -194,7 +217,7 @@ const getUserById = asyncHandler(async (req, res) => {
 });
 
 const updateUser = asyncHandler(async (req, res) => {
-  const { name, email, role, isActive, country, dob, idType, idNumber } = req.body;
+  const { name, email, password, role, isActive, country, dob, idType, idNumber } = req.body;
   const data = {};
 
   if (name !== undefined) data.name = name.trim();
@@ -213,6 +236,16 @@ const updateUser = asyncHandler(async (req, res) => {
       });
     }
     data.role = role;
+  }
+
+  // Admin password reset: the new password is a one-time password the user must replace.
+  if (password !== undefined && password !== '') {
+    const resetPasswordError = passwordError(password);
+    if (resetPasswordError) {
+      return res.status(400).json({ success: false, error: resetPasswordError });
+    }
+    data.password = await bcrypt.hash(password, 10);
+    data.mustChangePassword = req.params.id !== req.user.id;
   }
 
   if (Object.keys(data).length === 0) {

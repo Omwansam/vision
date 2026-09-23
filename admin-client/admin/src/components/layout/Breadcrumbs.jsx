@@ -17,6 +17,7 @@ const LABELS = {
   users: 'Users',
   settings: 'Settings',
   notifications: 'Notifications',
+  account: 'My account',
   new: 'New',
   edit: 'Edit',
 }

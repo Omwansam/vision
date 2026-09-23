@@ -124,9 +124,14 @@ export default function UserFormPage() {
     try {
       if (isEdit) {
         const payload = { name: form.name, email: form.email, role: form.role }
+        if (form.password) {
+          if (form.password.length < 8) throw new Error('Password must be at least 8 characters')
+          payload.password = form.password
+        }
         await api.updateUser(id, payload)
       } else {
         if (!form.password) throw new Error('Password is required')
+        if (form.password.length < 8) throw new Error('Password must be at least 8 characters')
         await api.createUser(form)
       }
       navigate('/users')
@@ -172,18 +177,23 @@ export default function UserFormPage() {
                   placeholder="jane@visionmentorsgroup.org"
                 />
               </div>
-              {!isEdit && (
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <PasswordInput
-                    id="password"
-                    required
-                    value={form.password}
-                    onChange={update('password')}
-                    placeholder="Minimum 8 characters"
-                  />
-                </div>
-              )}
+              <div className="space-y-2">
+                <Label htmlFor="password">{isEdit ? 'Reset password (optional)' : 'One-time password'}</Label>
+                <PasswordInput
+                  id="password"
+                  required={!isEdit}
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={form.password}
+                  onChange={update('password')}
+                  placeholder={isEdit ? 'Leave blank to keep the current password' : 'Minimum 8 characters'}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {isEdit
+                    ? 'Setting a password here issues a one-time password: the user must change it at their next sign-in.'
+                    : 'Share this with the user. They will be asked to set their own password the first time they sign in.'}
+                </p>
+              </div>
             </div>
           </FormSection>
 

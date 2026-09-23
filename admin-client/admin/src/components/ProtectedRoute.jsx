@@ -12,6 +12,11 @@ export function ProtectedRoute({ section }) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
 
+  // Users signed in with a one-time password must set their own before doing anything else.
+  if (user.mustChangePassword && location.pathname !== '/account') {
+    return <Navigate to="/account" replace />
+  }
+
   if (section && !canAccess(section)) {
     return <Navigate to="/" replace />
   }

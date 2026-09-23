@@ -91,6 +91,10 @@ export const api = {
 
   getMe: () => request('/auth/me'),
 
+  changePassword: call(mockApi.changePassword, (currentPassword, newPassword) =>
+    request('/users/change-password', { method: 'PUT', body: { currentPassword, newPassword } }),
+  ),
+
   getNews: call(mockApi.getNews, (params = {}) => {
     const qs = new URLSearchParams(params).toString()
     return request(`/news${qs ? `?${qs}` : ''}`)

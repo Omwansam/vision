@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(timeout 60 ssh -o BatchMode=yes -o ConnectTimeout=15 fibidev@2.24.114.80 ' *)"
+    ]
+  }
+}

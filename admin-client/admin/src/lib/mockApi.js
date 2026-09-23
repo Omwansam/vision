@@ -1,4 +1,5 @@
 import { getStore, now, paginate, uid, updateStore } from '@/lib/mockStore'
+import { mockChangePassword } from '@/lib/mockAuth'
 
 export const mockApi = {
   getNews(params = {}) {
@@ -294,6 +295,10 @@ export const mockApi = {
 
   getNewsletterSubscribers(params = {}) {
     return paginate(getStore().newsletter, params)
+  },
+
+  changePassword(currentPassword, newPassword) {
+    return mockChangePassword(currentPassword, newPassword)
   },
 
   getUsers() {

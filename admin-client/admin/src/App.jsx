@@ -25,6 +25,7 @@ import UsersPage from '@/pages/UsersPage'
 import UserFormPage from '@/pages/UserFormPage'
 import SettingsPage from '@/pages/SettingsPage'
 import NotificationsPage from '@/pages/NotificationsPage'
+import AccountPage from '@/pages/AccountPage'
 import NotFound from '@/pages/NotFound'
 
 export default function App() {
@@ -40,6 +41,7 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<AdminLayout />}>
               <Route index element={<Dashboard />} />
+              <Route path="account" element={<AccountPage />} />
 
               <Route element={<ProtectedRoute section="content" />}>
                 <Route path="news" element={<NewsPage />} />

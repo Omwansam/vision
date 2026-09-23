@@ -12,10 +12,10 @@ const AuthContext = createContext(null)
 const USE_MOCK = import.meta.env.VITE_USE_MOCK_DATA === 'true'
 
 const ROLE_ACCESS = {
-  admin: ['dashboard', 'content', 'submissions', 'tenders', 'donations', 'users', 'settings', 'notifications'],
-  editor: ['dashboard', 'content', 'submissions', 'notifications'],
-  procurement: ['dashboard', 'tenders'],
-  finance: ['dashboard', 'donations'],
+  admin: ['dashboard', 'account', 'content', 'submissions', 'tenders', 'donations', 'users', 'settings', 'notifications'],
+  editor: ['dashboard', 'account', 'content', 'submissions', 'notifications'],
+  procurement: ['dashboard', 'account', 'tenders'],
+  finance: ['dashboard', 'account', 'donations'],
 }
 
 export function AuthProvider({ children }) {

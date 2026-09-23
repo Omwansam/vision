@@ -1,4 +1,5 @@
-import { LogOut, Menu } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { KeyRound, LogOut, Menu } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs'
 import { useAuth } from '@/context/AuthContext'
@@ -16,7 +17,13 @@ export function TopBar({ onMenuClick }) {
         <Breadcrumbs />
       </div>
 
-      <div className="ml-auto shrink-0">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <Link to="/account" title="My account & password">
+          <Button variant="ghost" size="sm">
+            <KeyRound className="h-4 w-4" />
+            <span className="hidden sm:inline">Change password</span>
+          </Button>
+        </Link>
         <Button variant="outline" size="sm" onClick={logout}>
           <LogOut className="h-4 w-4" />
           Sign out

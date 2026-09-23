@@ -105,6 +105,21 @@ export function mockLogin(email, password) {
   return { token, user: sessionUser }
 }
 
+export function mockChangePassword(currentPassword, newPassword) {
+  const session = readJson(SESSION_KEY, null)
+  const users = getMockUsers()
+  const user = users.find((u) => u.id === session?.userId)
+
+  if (!user) throw new MockAuthError('Not signed in')
+  if (user.password !== currentPassword) throw new MockAuthError('Incorrect current password')
+
+  writeJson(
+    MOCK_USERS_KEY,
+    users.map((u) => (u.id === user.id ? { ...u, password: newPassword } : u)),
+  )
+  return { success: true, message: 'Password updated successfully' }
+}
+
 export function mockLogout() {
   localStorage.removeItem(SESSION_KEY)
   localStorage.removeItem(TOKEN_KEY)

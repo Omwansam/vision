@@ -11,6 +11,7 @@ import {
   Users,
   Settings,
   Mail,
+  UserCog,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/context/AuthContext'
@@ -54,6 +55,7 @@ const navGroups = [
       { to: '/notifications', label: 'Email & Alerts', icon: Mail, section: 'notifications' },
       { to: '/users', label: 'Users', icon: Users, section: 'users' },
       { to: '/settings', label: 'Site Settings', icon: Settings, section: 'settings' },
+      { to: '/account', label: 'My Account', icon: UserCog, section: 'account' },
     ],
   },
 ]
