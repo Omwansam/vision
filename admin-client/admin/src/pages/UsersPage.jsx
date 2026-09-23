@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Alert, EmptyState, LoadingSpinner, PageHeader } from '@/components/ui/Common'
 import { ContentToolbar, MiniStat } from '@/components/content/ContentToolbar'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Pagination } from '@/components/ui/Table'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 
 const USER_TABS = [
   { id: 'all', label: 'All' },
@@ -118,15 +119,20 @@ export default function UsersPage() {
 
   const paged = useMemo(() => paginateClient(filtered, page, 12), [filtered, page])
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this user? This cannot be undone.')) return
-    try {
-      await api.deleteUser(id)
-      load()
-    } catch (err) {
-      setError(err.message)
-    }
-  }
+  const confirm = useConfirm()
+
+  const handleDelete = (id) =>
+    confirm({
+      title: 'Delete this user?',
+      description: 'They will lose access to the admin portal immediately. This cannot be undone.',
+      confirmLabel: 'Delete user',
+      busyLabel: 'Deleting…',
+      successMessage: 'User deleted',
+      onConfirm: async () => {
+        await api.deleteUser(id)
+        load()
+      },
+    })
 
   return (
     <div>

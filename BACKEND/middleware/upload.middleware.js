@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const { ALLOWED_UPLOAD_FOLDERS, getUploadDir } = require('../utils/uploadPath');
+const { optimizeRequestFiles } = require('../utils/optimizeImage');
 
 function ensureUploadDir(folder) {
   const uploadDir = getUploadDir(folder);
@@ -38,11 +39,26 @@ function createImageUpload(folder = 'gallery') {
     }
   };
 
-  return multer({
+  const upload = multer({
     storage,
     limits: { fileSize: 10 * 1024 * 1024 },
     fileFilter,
   });
+
+  return {
+    single: (field) => withOptimization(upload.single(field)),
+    fields: (spec) => withOptimization(upload.fields(spec)),
+  };
+}
+
+// Run multer, then shrink/convert the saved images before the controller sees them.
+function withOptimization(multerMiddleware) {
+  return (req, res, next) => {
+    multerMiddleware(req, res, (err) => {
+      if (err) return next(err);
+      return optimizeRequestFiles(req).then(() => next(), next);
+    });
+  };
 }
 
 const galleryUpload = createImageUpload('gallery');

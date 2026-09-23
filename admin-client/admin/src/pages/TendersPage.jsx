@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Alert, EmptyState, LoadingSpinner, PageHeader } from '@/components/ui/Common'
 import { ContentToolbar, MiniStat } from '@/components/content/ContentToolbar'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Pagination } from '@/components/ui/Table'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 
 const TENDER_TABS = [
   { id: 'all', label: 'All' },
@@ -111,11 +112,20 @@ export default function TendersPage() {
 
   const paged = useMemo(() => paginateClient(filtered, page, 12), [filtered, page])
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this tender?')) return
-    await api.deleteTender(id)
-    load()
-  }
+  const confirm = useConfirm()
+
+  const handleDelete = (id) =>
+    confirm({
+      title: 'Delete this tender?',
+      description: 'It will be removed from the admin and the public website. This cannot be undone.',
+      confirmLabel: 'Delete',
+      busyLabel: 'Deleting…',
+      successMessage: 'Tender deleted',
+      onConfirm: async () => {
+        await api.deleteTender(id)
+        load()
+      },
+    })
 
   return (
     <div>

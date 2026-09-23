@@ -67,6 +67,8 @@ export default function Gallery() {
                     <img
                       src={image.secure_url}
                       alt={image.title}
+                      loading={idx < 4 ? 'eager' : 'lazy'}
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                       onError={handleUploadImageError}
                     />

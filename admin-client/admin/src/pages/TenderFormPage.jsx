@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Input, Label, Select, Textarea } from '@/components/ui/Input'
+import { useToast } from '@/components/ui/Toast'
 
 const emptyForm = {
   referenceId: '',
@@ -67,6 +68,7 @@ function TenderPreview({ form }) {
 export default function TenderFormPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { toast } = useToast()
   const isEdit = Boolean(id)
 
   const [form, setForm] = useState(emptyForm)
@@ -123,6 +125,7 @@ export default function TenderFormPage() {
     try {
       if (isEdit) await api.updateTender(id, payload)
       else await api.createTender(payload)
+      toast({ message: isEdit ? 'Tender updated.' : 'Tender created.' })
       navigate('/tenders')
     } catch (err) {
       setError(err.message)

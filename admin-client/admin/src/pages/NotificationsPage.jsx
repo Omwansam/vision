@@ -21,6 +21,7 @@ import { Tabs } from '@/components/ui/Tabs'
 import { Input, Label, Textarea } from '@/components/ui/Input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Pagination } from '@/components/ui/Table'
 import { cn } from '@/lib/utils'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 
 function EmailStatusBanner({ configured, fromAddress }) {
   return (
@@ -207,9 +208,17 @@ export default function NotificationsPage() {
   const sentLogs = useMemo(() => logs.filter((l) => l.status === 'sent').length, [logs])
   const sentCampaigns = useMemo(() => campaigns.filter((c) => c.status === 'sent').length, [campaigns])
 
+  const confirm = useConfirm()
+
   const handleSendNewsletter = async (e) => {
     e.preventDefault()
-    if (!window.confirm('Send this newsletter to all active subscribers?')) return
+    const confirmed = await confirm({
+      title: 'Send newsletter now?',
+      description: `"${newsletter.subject || 'Untitled'}" will be emailed to all active subscribers. This cannot be undone.`,
+      confirmLabel: 'Send newsletter',
+      variant: 'default',
+    })
+    if (!confirmed) return
     setSubmitting(true)
     try {
       const res = await api.sendNewsletter(newsletter)

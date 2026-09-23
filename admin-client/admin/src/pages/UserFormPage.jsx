@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Input, Label, PasswordInput } from '@/components/ui/Input'
+import { useToast } from '@/components/ui/Toast'
 import { cn } from '@/lib/utils'
 
 const emptyForm = {
@@ -88,6 +89,7 @@ function UserPreview({ form }) {
 export default function UserFormPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { toast } = useToast()
   const isEdit = Boolean(id)
 
   const [form, setForm] = useState(emptyForm)
@@ -134,6 +136,7 @@ export default function UserFormPage() {
         if (form.password.length < 8) throw new Error('Password must be at least 8 characters')
         await api.createUser(form)
       }
+      toast({ message: isEdit ? 'User updated.' : 'User created. Share the one-time password with them.' })
       navigate('/users')
     } catch (err) {
       setError(err.message)

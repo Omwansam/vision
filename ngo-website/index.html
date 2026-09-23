@@ -8,6 +8,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Partnering with communities in Kenya to improve learning outcomes, strengthen health & well-being, and build resilience through evidence-based programs." />
     <meta name="theme-color" content="#3f5fd4" />
+    <script>
+      // Start the hero download before the JS bundle runs — homepage only.
+      if (location.pathname === '/') {
+        var l = document.createElement('link')
+        l.rel = 'preload'
+        l.as = 'image'
+        l.href = '/hero-team.jpg'
+        l.setAttribute('imagesrcset', '/hero-team-960.jpg 960w, /hero-team.jpg 1920w')
+        l.setAttribute('imagesizes', '100vw')
+        l.setAttribute('fetchpriority', 'high')
+        document.head.appendChild(l)
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />

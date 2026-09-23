@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '@/context/AuthContext'
 import { ToastProvider } from '@/components/ui/Toast'
+import { ConfirmProvider } from '@/components/ui/ConfirmDialog'
 import { ProtectedRoute, GuestRoute, FallbackRoute } from '@/components/ProtectedRoute'
 import { AdminLayout } from '@/components/layout/AdminLayout'
 import Login from '@/pages/Login'
@@ -33,6 +34,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <ToastProvider>
+        <ConfirmProvider>
         <Routes>
           <Route element={<GuestRoute />}>
             <Route path="/login" element={<Login />} />
@@ -93,6 +95,7 @@ export default function App() {
 
           <Route path="*" element={<FallbackRoute />} />
         </Routes>
+        </ConfirmProvider>
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>

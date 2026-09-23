@@ -11,6 +11,7 @@ import { Tabs } from '@/components/ui/Tabs'
 import { Modal } from '@/components/ui/Modal'
 import { Input, Label, Select, Textarea } from '@/components/ui/Input'
 import { cn } from '@/lib/utils'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 
 function HighlightCard({ item, onEdit, onDelete }) {
   return (
@@ -183,17 +184,33 @@ export default function ImpactPage() {
     }
   }
 
-  const handleDeleteHighlight = async (id) => {
-    if (!window.confirm('Delete this highlight?')) return
-    await api.deleteImpactHighlight(id)
-    load()
-  }
+  const confirm = useConfirm()
 
-  const handleDeleteOutcome = async (id) => {
-    if (!window.confirm('Delete this outcome?')) return
-    await api.deleteProgramOutcome(id)
-    load()
-  }
+  const handleDeleteHighlight = (id) =>
+    confirm({
+      title: 'Delete this highlight?',
+      description: 'It will be removed from the public Impact page. This cannot be undone.',
+      confirmLabel: 'Delete',
+      busyLabel: 'Deleting…',
+      successMessage: 'Highlight deleted',
+      onConfirm: async () => {
+        await api.deleteImpactHighlight(id)
+        load()
+      },
+    })
+
+  const handleDeleteOutcome = (id) =>
+    confirm({
+      title: 'Delete this outcome?',
+      description: 'It will be removed from the public Impact page. This cannot be undone.',
+      confirmLabel: 'Delete',
+      busyLabel: 'Deleting…',
+      successMessage: 'Outcome deleted',
+      onConfirm: async () => {
+        await api.deleteProgramOutcome(id)
+        load()
+      },
+    })
 
   const tabs = [
     { id: 'highlights', label: `Highlights (${stats.highlights})` },

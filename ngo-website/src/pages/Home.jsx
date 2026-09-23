@@ -74,6 +74,8 @@ export default function Home() {
     homeData?.siteSettings?.heroImageUrl,
     '/uploads/general/hero-team.jpg',
   )
+  // The bundled default hero ships in two widths so phones don't download the desktop file.
+  const heroSrcSet = heroImage === '/hero-team.jpg' ? '/hero-team-960.jpg 960w, /hero-team.jpg 1920w' : undefined
   const aboutImage = displayImage(
     homeData?.siteSettings?.aboutImageUrl,
     '/uploads/general/gallery-1.jpg',
@@ -108,6 +110,8 @@ export default function Home() {
         >
           <img
             src={heroImage}
+            srcSet={heroSrcSet}
+            sizes="100vw"
             alt="Vision Mentors Group team in Kenya"
             className="w-full h-full object-cover object-[center_32%] md:object-[center_28%]"
             fetchPriority="high"

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Alert, EmptyState, LoadingSpinner, PageHeader } from '@/components/ui/Common'
 import { ContentToolbar, MiniStat } from '@/components/content/ContentToolbar'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 
 function ProgramGridCard({ item, onDelete }) {
   return (
@@ -84,11 +85,20 @@ export default function ProgramsPage() {
     [items, search, status],
   )
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this program?')) return
-    await api.deleteProgram(id)
-    load()
-  }
+  const confirm = useConfirm()
+
+  const handleDelete = (id) =>
+    confirm({
+      title: 'Delete this program?',
+      description: 'It will be removed from the admin and the public website. This cannot be undone.',
+      confirmLabel: 'Delete',
+      busyLabel: 'Deleting…',
+      successMessage: 'Program deleted',
+      onConfirm: async () => {
+        await api.deleteProgram(id)
+        load()
+      },
+    })
 
   return (
     <div>

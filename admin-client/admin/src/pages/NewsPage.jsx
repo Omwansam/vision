@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Alert, EmptyState, LoadingSpinner, PageHeader } from '@/components/ui/Common'
 import { ContentToolbar, MiniStat } from '@/components/content/ContentToolbar'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Pagination } from '@/components/ui/Table'
+import { useConfirm } from '@/components/ui/ConfirmDialog'
 
 function NewsGridCard({ item, onDelete }) {
   return (
@@ -94,11 +95,20 @@ export default function NewsPage() {
     [items, search, status],
   )
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this article?')) return
-    await api.deleteNews(id)
-    load()
-  }
+  const confirm = useConfirm()
+
+  const handleDelete = (id) =>
+    confirm({
+      title: 'Delete this article?',
+      description: 'It will be removed from the admin and the public website. This cannot be undone.',
+      confirmLabel: 'Delete',
+      busyLabel: 'Deleting…',
+      successMessage: 'Article deleted',
+      onConfirm: async () => {
+        await api.deleteNews(id)
+        load()
+      },
+    })
 
   return (
     <div>
