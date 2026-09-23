@@ -284,6 +284,12 @@ All from `/srv/dan/vision`.
 | Create an extra admin | `docker compose exec backend node scripts/create-admin.js --email x@y.z --generate` |
 | Postgres shell | `docker compose exec postgres psql -U dan -d vision` |
 
+Rebuilds need **no proxy reload**. The vhosts pass the `dan-*` names to `proxy_pass` through
+variables, so the shared proxy re-resolves them per request (Docker DNS, 30s TTL) and follows
+containers to their new IPs. Do not convert them back to `upstream` blocks: those resolve once
+at startup, and after a rebuild Docker can hand the website's old IP to the admin container —
+which once made visionmentors.org serve the admin app until the proxy was reloaded.
+
 `docker compose down` / `stop` / `restart` are all **safe** here: the `proxy` service is
 profile-disabled, so compose in this directory cannot touch the shared edge. (Earlier notes
 in this file warned otherwise — that applied to the previous server, where this project
@@ -361,11 +367,16 @@ database and every uploaded file, with no undo. There is no routine reason to us
 ## 6. Troubleshooting
 
 **502 on this site only.** The app containers are down; the proxy is fine and the other two
-sites are unaffected (the vhost uses named upstreams that simply fail to connect).
+sites are unaffected (the vhost's `dan-*` names simply fail to resolve or connect).
 
 ```bash
 docker compose ps && docker compose logs --tail=50 backend
 ```
+
+**The public site shows the admin app, or the admin shows the public site.** The proxy is
+holding stale container IPs — only possible if someone reintroduced `upstream` blocks in the
+vhosts (see §4). Immediate fix: `docker exec fibi-proxy-1 nginx -s reload`. Real fix: restore
+the variable-based `proxy_pass` from `deploy/shared-proxy/vhosts/`.
 
 **The API returns another application's data, or "not found" for things that exist.**
 A bare service name has crept back into a config. Re-run the alias check in §1.
