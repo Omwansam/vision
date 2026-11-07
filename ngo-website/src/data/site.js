@@ -12,6 +12,7 @@ export const site = {
     line2: 'Muthaiga, Ground Floor, Wing 103',
   },
   social: [
+    // TODO: these are bare domains; replace with the organisation's real profile URLs.
     { label: 'Facebook', href: 'https://facebook.com' },
     { label: 'X (Twitter)', href: 'https://x.com' },
     { label: 'LinkedIn', href: 'https://linkedin.com' },
@@ -32,4 +33,28 @@ export const impactHighlights = [
   { value: '8,000+', label: 'Mothers reached with maternal health services' },
   { value: '45+', label: 'Communities engaged across 2 counties' },
   { value: '98%', label: 'Program funds directed to field activities' },
+]
+
+// Logo kit files (public/VisionMentors-Logo-Kit). Use these; don't redraw the logo.
+export const logos = {
+  headerColor: '/VisionMentors-Logo-Kit/svg/logo-horizontal-compact-color.svg',
+  footerReverse: '/VisionMentors-Logo-Kit/svg/logo-horizontal-compact-reverse.svg',
+}
+
+export const leadershipTeam = [
+  {
+    name: 'Belynder Umijah',
+    title: 'Chair Lady',
+    bio: 'Provides visionary leadership and strategic direction, championing community-centered programs that create lasting change across Kenya.',
+  },
+  {
+    name: 'George Bush',
+    title: 'Secretary',
+    bio: 'Keeps our organization well-coordinated and transparent, ensuring clear communication, strong records, and smooth day-to-day governance.',
+  },
+  {
+    name: 'Alice Shitote',
+    title: 'Treasurer',
+    bio: 'Oversees financial stewardship with integrity and care, helping ensure resources are managed responsibly and directed where they matter most.',
+  },
 ]

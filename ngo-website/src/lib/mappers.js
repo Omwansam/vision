@@ -1,5 +1,6 @@
 import { BookOpen, Heart, Users } from 'lucide-react'
 import { displayImage, mediaUrl } from '@/lib/mediaUrl'
+import { partners as fallbackPartners } from '@/data/partners'
 import { site as fallbackSite } from '@/data/site'
 
 const ICON_MAP = {
@@ -165,6 +166,15 @@ export function mapPartner(partner) {
   }
 }
 
+/**
+ * The admin panel can't add partner logos yet, so the database's partners have none.
+ * Show the bundled list until at least one partner from the API has a logo.
+ */
+export function resolvePartners(apiPartners) {
+  const mapped = (apiPartners ?? []).map(mapPartner)
+  return mapped.some((partner) => partner.logo) ? mapped : fallbackPartners
+}
+
 export function mapTestimonial(testimonial) {
   return {
     id: testimonial.id,
@@ -242,6 +252,7 @@ export function mapTransparencyDocument(doc) {
     type: doc.category ? doc.category.charAt(0).toUpperCase() + doc.category.slice(1) : doc.type,
     year: String(doc.year || ''),
     fileUrl: doc.fileUrl,
+    fileSize: doc.fileSize,
   }
 }
 

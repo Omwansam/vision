@@ -10,8 +10,7 @@ import Gallery from '@/pages/Gallery'
 import Tenders from '@/pages/Tenders'
 import TenderDetail from '@/pages/TenderDetail'
 import Contact from '@/pages/Contact'
-import Donate from '@/pages/Donate'
-import GetInvolved from '@/pages/GetInvolved'
+import SupportUs from '@/pages/SupportUs'
 import Transparency from '@/pages/Transparency'
 import Privacy from '@/pages/Privacy'
 import Terms from '@/pages/Terms'
@@ -32,8 +31,8 @@ export default function App() {
         <Route path="/tenders/:slug" element={<TenderDetail />} />
         <Route path="/gallery" element={<Gallery />} />
         <Route path="/contact" element={<Contact />} />
-        <Route path="/donate" element={<Donate />} />
-        <Route path="/get-involved" element={<GetInvolved />} />
+        <Route path="/donate" element={<SupportUs />} />
+        <Route path="/get-involved" element={<SupportUs />} />
         <Route path="/transparency" element={<Transparency />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />

@@ -25,6 +25,10 @@ export const programs = [
     description:
       'Strengthening health systems, improving access to quality maternal care, and building community health worker capacity.',
     image: '/uploads/gallery/maternal-health-initiative.png',
+    images: [
+      '/uploads/gallery/maternal-health-initiative.png',
+      '/uploads/gallery/ecd-mother-child.webp',
+    ],
     icon: Heart,
     stats: [
       '8,000 mothers reached',

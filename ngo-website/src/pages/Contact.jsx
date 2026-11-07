@@ -1,23 +1,62 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Mail, MapPin, MessageCircle, Phone, ShieldCheck } from 'lucide-react'
 import { PageLayout } from '@/components/PageLayout'
 import { PageHero } from '@/components/PageHero'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Mail, MapPin, Phone, Clock } from 'lucide-react'
+import { Accent, Eyebrow, IconTile, Todo } from '@/components/ui/primitives'
+import { CheckboxField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
+import { Faq } from '@/components/Faq'
+import { OfficeMap } from '@/components/OfficeMap'
+import { SocialIcon } from '@/components/SocialIcon'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { useApiData } from '@/hooks/useApiData'
 import { api } from '@/lib/api'
+import { directionsUrl } from '@/lib/format'
 import { mapSiteSettings } from '@/lib/mappers'
+import { pendingContent } from '@/data/pendingContent'
 import { site as fallbackSite } from '@/data/site'
-import { getSiteContact } from '@/lib/utils'
+import { cn, getSiteContact, parsePhoneNumbers, phoneToHref } from '@/lib/utils'
+
+const SUBJECTS = [
+  { value: 'other', label: 'General enquiry' },
+  { value: 'donation', label: 'Donation question' },
+  { value: 'volunteer', label: 'Volunteer inquiry' },
+  { value: 'partnership', label: 'Partnership opportunity' },
+  { value: 'program', label: 'Program question' },
+  { value: 'feedback', label: 'Feedback' },
+  { value: 'media', label: 'Media inquiry' },
+]
+
+const MEDIA_EMAIL = 'media@visionmentorsgroup.org'
+const ACCOUNTABILITY_EMAIL = 'accountability@visionmentorsgroup.org'
+
+function ChannelCard({ icon, tone, iconTone, title, sub, children }) {
+  return (
+    <div className={cn('flex h-full flex-col items-start rounded-[22px] p-6', tone)}>
+      <IconTile icon={icon} tone={iconTone} />
+      <h2 className="mt-4 font-sans text-lg font-semibold">{title}</h2>
+      <div className="mt-1 text-[15px]">{children}</div>
+      {sub && <p className="mt-1 text-[13px]">{sub}</p>}
+    </div>
+  )
+}
+
+function splitOfficeHours(text) {
+  const [days, ...hours] = String(text).split(',')
+  return hours.length ? [days.trim(), hours.join(',').trim()] : [text, '']
+}
 
 export default function Contact() {
   const [form, setForm] = useState({
-    fullName: '',
+    firstName: '',
+    lastName: '',
     email: '',
     phone: '',
-    subject: '',
+    subject: 'other',
+    organisation: '',
     message: '',
+    consent: false,
     subscribeToUpdates: false,
   })
   const [submitting, setSubmitting] = useState(false)
@@ -34,6 +73,10 @@ export default function Contact() {
   }, [])
   const site = data ?? fallbackSite
   const contact = getSiteContact(site)
+  const tendersEmail = site.tendersEmail || fallbackSite.tendersEmail
+  const social = site.social?.length ? site.social : fallbackSite.social
+  const phones = parsePhoneNumbers(contact.phone)
+  const [officeDays, officeTimes] = splitOfficeHours(contact.officeHours)
 
   usePageMeta('Contact - Vision Mentors Group')
 
@@ -47,7 +90,15 @@ export default function Contact() {
     setSubmitting(true)
     setError('')
     try {
-      await api.submitContact(form)
+      // The API takes a single name and has no organisation field, so fold those in here.
+      await api.submitContact({
+        fullName: `${form.firstName} ${form.lastName}`.trim(),
+        email: form.email,
+        phone: form.phone,
+        subject: form.subject,
+        message: form.organisation ? `Organisation: ${form.organisation}\n\n${form.message}` : form.message,
+        subscribeToUpdates: form.subscribeToUpdates,
+      })
       setSubmitted(true)
     } catch (err) {
       setError(err.message || 'Failed to send message')
@@ -56,128 +107,211 @@ export default function Contact() {
     }
   }
 
+  const faqs = [
+    {
+      q: 'I want to donate. Who do I contact?',
+      a: (
+        <>
+          You can give directly on the <Link to="/donate#donate" className="link-inline">Support Us page</Link>. For large or in-kind gifts, email <a href={`mailto:${contact.email}`} className="link-inline">{contact.email}</a>.
+        </>
+      ),
+    },
+    {
+      q: 'I have a question about a tender.',
+      a: (
+        <>
+          Send clarifications to <a href={`mailto:${tendersEmail}`} className="link-inline">{tendersEmail}</a> quoting the tender reference, before the deadline shown on the <Link to="/tenders" className="link-inline">Tenders page</Link>.
+        </>
+      ),
+    },
+    {
+      q: 'Can my school or community join a program?',
+      a: 'Choose "Program question" above and tell us your location and needs. Our programs team will get back to you.',
+    },
+    { q: 'How quickly will I receive a response?', a: 'We typically respond to all inquiries within 24 business hours. For urgent matters, please call our office directly.' },
+    { q: 'Can I visit one of your programs in person?', a: "Absolutely! We welcome donors, partners, and supporters to visit our programs. Please contact us with your interests and we'll arrange a visit with proper cultural preparation and safety briefing." },
+    {
+      q: 'How do I report a concern about a program?',
+      a: (
+        <>
+          We have a dedicated ethics and accountability team. You can contact our Accountability Officer directly at <a href={`mailto:${ACCOUNTABILITY_EMAIL}`} className="link-inline">{ACCOUNTABILITY_EMAIL}</a>.
+        </>
+      ),
+    },
+    {
+      q: 'Do you have a media or press contact?',
+      a: (
+        <>
+          Yes! For media inquiries, press releases, or interviews, please contact our Communications Director at <a href={`mailto:${MEDIA_EMAIL}`} className="link-inline">{MEDIA_EMAIL}</a>.
+        </>
+      ),
+    },
+  ]
+
   return (
     <PageLayout>
       <PageHero
-        title="Let's Connect"
-        description="Have questions about our work in Kenya? Want to partner or collaborate? We're excited to hear from you."
+        eyebrow="Contact us"
+        title={<>We'd love to <Accent>hear from you</Accent></>}
+        description="Have questions about our work in Kenya? Want to partner or collaborate? Our team typically responds within 24 hours."
       />
 
-        <section className="py-16 md:py-24">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
-              {[
-                { icon: Phone, title: 'Phone', detail: contact.phone, subtext: contact.officeHours },
-                { icon: Mail, title: 'Email', detail: contact.email, subtext: 'Typically responds within 24 hours' },
-                { icon: MapPin, title: 'Headquarters', detail: contact.addressLine1, subtext: contact.addressLine2 },
-                { icon: Clock, title: 'Office Hours', detail: 'Mon - Fri', subtext: contact.officeHours },
-              ].map((contact) => {
-                const Icon = contact.icon
-                return (
-                  <Card key={contact.title} className="p-6 text-center border-2 border-primary/10 hover:border-primary/20 transition-colors">
-                    <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                      <Icon className="text-white" size={24} />
-                    </div>
-                    <h3 className="font-semibold text-foreground mb-1">{contact.title}</h3>
-                    <p className="font-medium text-primary mb-1">{contact.detail}</p>
-                    <p className="text-xs text-muted-foreground">{contact.subtext}</p>
-                  </Card>
-                )
-              })}
-            </div>
-          </div>
-        </section>
+      <section className="pb-10 lg:pb-14">
+        <div className="container-site grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ChannelCard icon={Phone} tone="on-dark bg-navy text-white" iconTone="sun" title="Call us" sub={contact.officeHours}>
+            {phones.map((number) => (
+              <a key={number} href={phoneToHref(number)} className="mr-3 inline-flex min-h-11 items-center font-medium">{number}</a>
+            ))}
+          </ChannelCard>
+          <ChannelCard icon={Mail} tone="bg-mist text-ink" iconTone="navy" title="Email" sub="Typically responds within 24 hours">
+            <a href={`mailto:${contact.email}`} className="inline-flex min-h-11 items-center font-medium break-all text-navy">{contact.email}</a>
+          </ChannelCard>
+          <ChannelCard icon={MessageCircle} tone="bg-mist text-ink" iconTone="navy" title="WhatsApp" sub="Quick questions">
+            {pendingContent.whatsappNumber
+              ? <a href={`https://wa.me/${pendingContent.whatsappNumber.replace(/\D/g, '')}`} className="inline-flex min-h-11 items-center font-medium text-navy">{pendingContent.whatsappNumber}</a>
+              : <Todo>WhatsApp number</Todo>}
+          </ChannelCard>
+          <ChannelCard icon={MapPin} tone="bg-mint text-forest" iconTone="forest" title="Visit us" sub={contact.addressLine2}>
+            <span className="font-medium">{contact.addressLine1}</span>
+          </ChannelCard>
+        </div>
+      </section>
 
-        <section className="py-16 md:py-24 bg-muted">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">Send us a Message</h2>
-              <p className="text-lg text-muted-foreground">
-                Fill out the form below and we'll get back to you as soon as possible.
+      <section className="pb-12 lg:pb-14">
+        <div className="container-site grid items-start gap-6 lg:grid-cols-[minmax(0,1.39fr)_minmax(0,1fr)] lg:gap-8">
+          <div className="rounded-[26px] bg-mist-soft p-5 sm:p-8 lg:p-10">
+            <h2 className="text-[2rem] text-ink lg:text-[2.25rem]">Send us a message</h2>
+            {submitted ? (
+              <p role="status" className="mt-4 text-slate">Thank you for reaching out. We will respond within 24 business hours.</p>
+            ) : (
+              <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField label="First name" name="firstName" required autoComplete="given-name" value={form.firstName} onChange={handleChange} />
+                  <TextField label="Last name" name="lastName" required autoComplete="family-name" value={form.lastName} onChange={handleChange} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField label="Email" name="email" type="email" required autoComplete="email" value={form.email} onChange={handleChange} />
+                  <TextField label="Phone" optional name="phone" type="tel" autoComplete="tel" placeholder="+254" value={form.phone} onChange={handleChange} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <SelectField label="What's this about?" name="subject" required value={form.subject} onChange={handleChange}>
+                    {SUBJECTS.map((subject) => <option key={subject.value} value={subject.value}>{subject.label}</option>)}
+                  </SelectField>
+                  <TextField label="Organisation" optional name="organisation" autoComplete="organization" value={form.organisation} onChange={handleChange} />
+                </div>
+                <TextAreaField label="Message" name="message" required rows={6} placeholder="How can we help?" value={form.message} onChange={handleChange} />
+                <div>
+                  <CheckboxField name="consent" required checked={form.consent} onChange={handleChange}>
+                    I agree to Vision Mentors storing my details to respond to this enquiry, in line with the <Link to="/privacy" className="link-inline">Privacy Policy</Link>.
+                  </CheckboxField>
+                  <CheckboxField name="subscribeToUpdates" checked={form.subscribeToUpdates} onChange={handleChange}>
+                    I agree to receive updates about Vision Mentors Group's work.
+                  </CheckboxField>
+                </div>
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                <Button type="submit" size="lg" disabled={submitting}>{submitting ? 'Sending…' : 'Send message'}</Button>
+              </form>
+            )}
+          </div>
+
+          <div className="space-y-4">
+            <div className="rounded-[22px] border border-line p-6">
+              <h2 className="text-[1.375rem] text-ink">Office hours</h2>
+              <p className="mt-3 flex flex-wrap justify-between gap-x-4 text-[15px] text-slate">
+                <span>{officeDays}</span>
+                <strong className="font-semibold text-ink">{officeTimes}</strong>
               </p>
             </div>
-
-            <Card className="p-8 md:p-12">
-              {submitted ? (
-                <div className="text-center py-8">
-                  <h3 className="text-xl font-semibold text-foreground mb-2">Message sent</h3>
-                  <p className="text-muted-foreground">Thank you for reaching out. We will respond within 24 business hours.</p>
-                </div>
-              ) : (
-                <form className="space-y-6" onSubmit={handleSubmit}>
-                  {error && <p className="text-sm text-destructive">{error}</p>}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label className="block text-sm font-medium text-foreground mb-2">Full Name *</label>
-                      <input type="text" name="fullName" required value={form.fullName} onChange={handleChange} className="w-full px-4 py-3 border border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all" placeholder="Your name" />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-foreground mb-2">Email Address *</label>
-                      <input type="email" name="email" required value={form.email} onChange={handleChange} className="w-full px-4 py-3 border border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all" placeholder="your.email@example.com" />
-                    </div>
+            <div className="rounded-[22px] border border-line p-6">
+              <h2 className="text-[1.375rem] text-ink">Direct contacts</h2>
+              <dl className="mt-2 text-[15px]">
+                {[
+                  ['General', contact.email],
+                  ['Procurement', tendersEmail],
+                  ['Media', MEDIA_EMAIL],
+                  ['Accountability', ACCOUNTABILITY_EMAIL],
+                ].map(([label, email]) => (
+                  <div key={label} className="flex flex-wrap items-center justify-between gap-x-3">
+                    <dt className="text-slate">{label}</dt>
+                    <dd><a href={`mailto:${email}`} className="inline-flex min-h-11 items-center text-sm font-medium break-all text-navy underline underline-offset-3">{email}</a></dd>
                   </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">Phone Number</label>
-                    <input type="tel" name="phone" value={form.phone} onChange={handleChange} className="w-full px-4 py-3 border border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all" placeholder="+254 700 000 000" />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">Subject *</label>
-                    <select name="subject" required value={form.subject} onChange={handleChange} className="w-full px-4 py-3 border border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all">
-                      <option value="">Select a subject</option>
-                      <option value="donation">Donation Question</option>
-                      <option value="volunteer">Volunteer Inquiry</option>
-                      <option value="partnership">Partnership Opportunity</option>
-                      <option value="program">Program Question</option>
-                      <option value="feedback">Feedback</option>
-                      <option value="media">Media Inquiry</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">Message *</label>
-                    <textarea name="message" required rows={6} value={form.message} onChange={handleChange} className="w-full px-4 py-3 border border-border rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all resize-none" placeholder="Tell us how we can help..." />
-                  </div>
-
-                  <div>
-                    <label className="flex items-center gap-2">
-                      <input type="checkbox" name="subscribeToUpdates" checked={form.subscribeToUpdates} onChange={handleChange} className="w-4 h-4" />
-                      <span className="text-sm text-muted-foreground">
-                        I agree to receive updates about Vision Mentors Group's work
-                      </span>
-                    </label>
-                  </div>
-
-                  <Button type="submit" className="w-full" disabled={submitting}>
-                    {submitting ? 'Sending…' : 'Send Message'}
-                  </Button>
-                </form>
-              )}
-            </Card>
-          </div>
-        </section>
-
-        <section className="py-16 md:py-24">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-12 text-center">Frequently Asked Questions</h2>
-
-            <div className="space-y-6">
-              {[
-                { q: 'How quickly will I receive a response?', a: 'We typically respond to all inquiries within 24 business hours. For urgent matters, please call our office directly.' },
-                { q: 'Can I visit one of your programs in person?', a: "Absolutely! We welcome donors, partners, and supporters to visit our programs. Please contact us with your interests and we'll arrange a visit with proper cultural preparation and safety briefing." },
-                { q: 'How do I report a concern about a program?', a: 'We have a dedicated ethics and accountability team. You can submit concerns anonymously through our website or contact our Accountability Officer directly at accountability@visionmentorsgroup.org.' },
-                { q: 'Do you have a media or press contact?', a: 'Yes! For media inquiries, press releases, or interviews, please contact our Communications Director at media@visionmentorsgroup.org.' },
-              ].map((faq) => (
-                <Card key={faq.q} className="p-6 border-l-4 border-l-primary hover:shadow-md transition-shadow">
-                  <h3 className="font-semibold text-foreground mb-3">{faq.q}</h3>
-                  <p className="text-muted-foreground">{faq.a}</p>
-                </Card>
-              ))}
+                ))}
+              </dl>
+            </div>
+            <div id="safeguarding" className="on-dark scroll-mt-28 rounded-[22px] bg-navy p-6 text-white">
+              <h2 className="flex items-center gap-2.5 text-[1.375rem]">
+                <ShieldCheck size={24} aria-hidden="true" className="shrink-0 text-sun" />
+                Safeguarding concerns
+              </h2>
+              <p className="mt-2 mb-4 text-sm leading-relaxed text-on-dark-muted">
+                If you have a concern about the safety of a child or adult in our programs, contact our Accountability Officer in confidence.
+              </p>
+              <Button asChild variant="sun">
+                <a href={`mailto:${ACCOUNTABILITY_EMAIL}?subject=${encodeURIComponent('Safeguarding concern')}`}>Report a concern</a>
+              </Button>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
+
+      <section className="pb-16 lg:pb-[88px]">
+        <div className="container-site">
+          {/* The office card sits beside the map: over it, it would hide Google's attribution and controls. */}
+          <div className="grid overflow-hidden rounded-[26px] bg-mist lg:grid-cols-[340px_minmax(0,1fr)]">
+            <div className="order-2 self-center p-6 lg:order-1 lg:p-8">
+              <Eyebrow className="mb-2 text-xs">Head office</Eyebrow>
+              <h2 className="font-sans text-lg font-semibold text-ink">{site.name || fallbackSite.name}</h2>
+              <address className="mt-1 text-[15px] leading-relaxed text-slate not-italic">{contact.addressLine1}<br />{contact.addressLine2}</address>
+              <p className="mt-2 text-[13px] text-slate">{contact.officeHours}</p>
+              <Button asChild className="mt-4">
+                <a href={directionsUrl(contact.addressLine1)} target="_blank" rel="noopener noreferrer">Get directions</a>
+              </Button>
+            </div>
+            <OfficeMap addressLine1={contact.addressLine1} className="order-1 h-[340px] lg:order-2 lg:h-[480px]" />
+          </div>
+          <div className="mt-3 grid gap-3 md:grid-cols-3">
+            {pendingContent.fieldOffices.length > 0
+              ? pendingContent.fieldOffices.map((office) => (
+                  <div key={office.county} className="rounded-[18px] bg-mist p-5">
+                    <Eyebrow className="text-xs">Field office</Eyebrow>
+                    <p className="mt-1 font-semibold text-ink">{office.county} office</p>
+                    <p className="text-sm text-slate">{office.address} · {office.phone}</p>
+                  </div>
+                ))
+              : (
+                  <div className="rounded-[18px] bg-mist p-5 md:col-span-2">
+                    <Eyebrow className="text-xs">Field offices</Eyebrow>
+                    <Todo className="mt-2 text-slate">field office names, addresses and phone numbers</Todo>
+                  </div>
+                )}
+            <div className="rounded-[18px] bg-mist p-5">
+              <Eyebrow className="text-xs">Follow us</Eyebrow>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {social.map((link) => (
+                  <li key={link.href}>
+                    <a
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={link.label || link.platform}
+                      className="inline-flex size-11 items-center justify-center rounded-full bg-white text-navy transition-colors hover:bg-line"
+                    >
+                      <SocialIcon label={link.label || link.platform} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="pb-16 lg:pb-[88px]">
+        <div className="mx-auto max-w-[870px] px-5">
+          <h2 className="mb-7 text-center text-[2rem] text-ink lg:text-[2.25rem]">Before you write</h2>
+          <Faq items={faqs} name="contact-faq" />
+        </div>
+      </section>
     </PageLayout>
   )
 }

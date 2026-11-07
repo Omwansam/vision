@@ -1,16 +1,17 @@
-import { AnimationWrapper } from '@/components/AnimationWrapper'
+import { Eyebrow } from '@/components/ui/primitives'
+import { cn } from '@/lib/utils'
 
-export function PageHero({ title, description, children }) {
+/** Centred white hero used by Support Us, Contact and the legal-adjacent pages. */
+export function PageHero({ eyebrow, title, description, children, className }) {
   return (
-    <section className="bg-gradient-to-br from-primary/10 to-secondary/10 py-12 md:py-20">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <AnimationWrapper animation="fade-in" delay={0}>
-          <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-6">{title}</h1>
-          {description && (
-            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">{description}</p>
-          )}
+    <section className={cn('pt-4 pb-10 text-center lg:pt-[52px] lg:pb-14', className)}>
+      <div className="container-site">
+        <div className="mx-auto max-w-[840px]">
+          {eyebrow && <Eyebrow className="mb-3">{eyebrow}</Eyebrow>}
+          <h1 className="text-ink lg:[text-wrap:wrap]">{title}</h1>
+          {description && <p className="mx-auto mt-5 max-w-[640px] text-slate lg:text-lg">{description}</p>}
           {children}
-        </AnimationWrapper>
+        </div>
       </div>
     </section>
   )

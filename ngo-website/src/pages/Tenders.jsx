@@ -1,71 +1,92 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { FileText, Scale, Search, Shield, TriangleAlert } from 'lucide-react'
 import { PageLayout } from '@/components/PageLayout'
-import { PageHero } from '@/components/PageHero'
-import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { AnimationWrapper } from '@/components/AnimationWrapper'
+import { Eyebrow, IconTile, Todo } from '@/components/ui/primitives'
+import { DocRow } from '@/components/DocRow'
+import { HeroPanel } from '@/components/HeroPanel'
+import { Faq } from '@/components/Faq'
+import { FilterPills } from '@/components/FilterPills'
+import { TenderStatus } from '@/components/TenderStatus'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { useApiData } from '@/hooks/useApiData'
 import { api } from '@/lib/api'
+import { daysUntil, deadlineLabel, directionsUrl, formatTenderDate } from '@/lib/format'
 import { mapTender } from '@/lib/mappers'
 import { tenderProcessSteps, tenders as fallbackTenders, tenderFaqs } from '@/data/tenders'
 import { site } from '@/data/site'
-import {
-  FileText,
-  Download,
-  Clock,
-  MapPin,
-  CheckCircle,
-  AlertCircle,
-  Award,
-  Mail,
-  Phone,
-  Shield,
-  Scale,
-} from 'lucide-react'
+import { cn, parsePhoneNumbers, phoneToHref } from '@/lib/utils'
 
-const statusConfig = {
-  open: {
-    label: 'Open',
-    className: 'bg-green-100 text-green-800 border-green-200',
-    icon: CheckCircle,
-  },
-  closed: {
-    label: 'Closed',
-    className: 'bg-muted text-muted-foreground border-border',
-    icon: Clock,
-  },
-  awarded: {
-    label: 'Awarded',
-    className: 'bg-primary/10 text-primary border-primary/20',
-    icon: Award,
-  },
+const SUBMISSION_REQUIREMENTS = [
+  'Completed tender forms as provided in the document pack',
+  'Certificate of incorporation or business registration',
+  'Valid KRA PIN and tax compliance certificate',
+  'Company profile and relevant experience (minimum 3 years)',
+  'Technical proposal addressing all evaluation criteria',
+  'Financial proposal in the prescribed format (sealed if required)',
+  'Bid security or tender bond where specified',
+]
+
+const PRINCIPLES = [
+  { icon: Shield, title: 'Transparent Process', desc: 'All open tenders are published publicly with clear criteria and deadlines.' },
+  { icon: Scale, title: 'Fair Evaluation', desc: 'Independent procurement committees score bids on merit, compliance, and value.' },
+  { icon: FileText, title: 'Accountability', desc: 'Award results are published so donors and partners can verify how funds are used.' },
+]
+
+function tenderAction(tender) {
+  if (tender.slug) return { as: Link, props: { to: `/tenders/${tender.slug}` }, label: 'View & download' }
+  return {
+    as: 'a',
+    props: { href: `mailto:${site.tendersEmail}?subject=${encodeURIComponent(`Request Tender Documents - ${tender.id}`)}` },
+    label: 'Request documents',
+  }
 }
 
-function StatusBadge({ status }) {
-  const config = statusConfig[status]
-  const Icon = config.icon
+function TenderActionButton({ tender, className }) {
+  const action = tenderAction(tender)
+  const Comp = action.as
   return (
-    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${config.className}`}>
-      <Icon size={14} />
-      {config.label}
-    </span>
+    <Button asChild size="sm" className={className}>
+      <Comp {...action.props} aria-label={`${action.label}: ${tender.title}`}>{action.label}</Comp>
+    </Button>
   )
 }
 
-function formatDate(dateStr) {
-  return new Date(dateStr).toLocaleDateString('en-KE', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
+function ClosingCell({ tender }) {
+  return (
+    <>
+      <span className="block leading-snug font-medium text-ink">
+        {formatTenderDate(tender.deadline)}{tender.deadlineTime ? `, ${tender.deadlineTime}` : ''}
+      </span>
+      {tender.status === 'open' && (
+        <span className={cn('mt-0.5 block text-[13px]', daysUntil(tender.deadline) < 0 ? 'font-medium text-destructive' : 'text-sky')}>
+          {deadlineLabel(tender.deadline)}
+        </span>
+      )}
+      {tender.awardedTo && <span className="mt-0.5 block text-[13px] text-slate">Awarded to {tender.awardedTo}</span>}
+    </>
+  )
+}
+
+function TenderTitle({ tender }) {
+  const meta = [tender.category, tender.contractType, tender.published && `Issued ${formatTenderDate(tender.published)}`].filter(Boolean).join(' · ')
+  return (
+    <>
+      <span className="block leading-snug font-semibold text-ink">{tender.title}</span>
+      <span className="mt-0.5 block text-[13px] text-slate">{meta}</span>
+      {tender.location && <span className="block text-[13px] text-slate">{tender.location}{tender.budget ? ` · ${tender.budget}` : ''}</span>}
+    </>
+  )
 }
 
 export default function Tenders() {
   const [alertEmail, setAlertEmail] = useState('')
   const [alertSubmitted, setAlertSubmitted] = useState(false)
   const [alertError, setAlertError] = useState('')
+  const [tab, setTab] = useState('open')
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('all')
 
   const { data: tenders = fallbackTenders } = useApiData(async () => {
     try {
@@ -78,8 +99,22 @@ export default function Tenders() {
 
   usePageMeta('Tenders & Procurement - Vision Mentors Group')
 
-  const openTenders = tenders.filter((t) => t.status === 'open')
-  const pastTenders = tenders.filter((t) => t.status !== 'open')
+  const counts = useMemo(() => {
+    const totals = { open: 0, closed: 0, awarded: 0 }
+    tenders.forEach((tender) => { if (tender.status in totals) totals[tender.status] += 1 })
+    return totals
+  }, [tenders])
+
+  const categories = useMemo(() => [...new Set(tenders.map((tender) => tender.category).filter(Boolean))], [tenders])
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return tenders.filter((tender) => (
+      tender.status === tab
+      && (category === 'all' || tender.category === category)
+      && (!q || tender.title.toLowerCase().includes(q) || tender.id.toLowerCase().includes(q))
+    ))
+  }, [tenders, tab, query, category])
 
   const handleAlertSubmit = async (e) => {
     e.preventDefault()
@@ -92,301 +127,230 @@ export default function Tenders() {
     }
   }
 
+  const stepCount = tenderProcessSteps.length
+
   return (
-    <PageLayout>
-      <PageHero
-        title="Tenders & Procurement"
-        description="Vision Mentors Group conducts fair, transparent procurement for goods, works, and services that support our programs in Kenya."
-      />
-
-      <section className="py-16 md:py-24">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
-              {[
-                { icon: Shield, title: 'Transparent Process', desc: 'All open tenders are published publicly with clear criteria and deadlines.' },
-                { icon: Scale, title: 'Fair Evaluation', desc: 'Independent procurement committees score bids on merit, compliance, and value.' },
-                { icon: FileText, title: 'Accountability', desc: 'Award results are published so donors and partners can verify how funds are used.' },
-              ].map((item, idx) => {
-                const Icon = item.icon
-                return (
-                  <AnimationWrapper key={item.title} animation="slide-up" delay={idx * 100}>
-                    <Card className="p-6 h-full border-2 border-primary/10 hover:border-primary/20 transition-colors">
-                      <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center mb-4">
-                        <Icon className="text-white" size={22} />
-                      </div>
-                      <h3 className="text-lg font-semibold text-foreground mb-2">{item.title}</h3>
-                      <p className="text-sm text-muted-foreground">{item.desc}</p>
-                    </Card>
-                  </AnimationWrapper>
-                )
-              })}
+    <PageLayout overlapHero>
+      <HeroPanel tone="navy" className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="max-w-[720px]">
+          <Eyebrow className="mb-3 text-sun">Procurement</Eyebrow>
+          <h1>Tenders &amp; opportunities</h1>
+          <p className="mt-4 text-on-dark-muted lg:text-lg">
+            We buy goods and services through a fair, open and transparent process. Browse current tenders, download documents and submit bids before the closing date.
+          </p>
+        </div>
+        <dl className="flex gap-3">
+          {[
+            { value: counts.open, label: 'open now', tone: 'text-sun' },
+            { value: counts.awarded, label: 'awarded', tone: 'text-white' },
+          ].map((stat) => (
+            <div key={stat.label} className="flex min-w-[150px] flex-col-reverse rounded-[22px] bg-ink/45 p-5 lg:min-w-[178px]">
+              <dt className="mt-1 text-sm text-on-dark-muted">{stat.label}</dt>
+              <dd className={cn('stat text-[2.75rem]', stat.tone)}>{stat.value}</dd>
             </div>
+          ))}
+        </dl>
+      </HeroPanel>
 
-            <AnimationWrapper animation="fade-in" delay={0}>
-              <div className="text-center mb-12">
-                <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">How Tenders Work</h2>
-                <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-                  Our procurement follows a structured process to ensure integrity, competition, and value for money.
-                </p>
+      <section className="pt-7 pb-14 lg:pt-10 lg:pb-[72px]">
+        <div className="container-site">
+          {/* Worded to match the tender FAQ, which allows for a stated document fee. */}
+          <p className="flex items-start gap-3 rounded-[18px] border border-sun bg-sun-soft p-4 text-[15px] text-ink">
+            <TriangleAlert size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-sun-ink" />
+            <span>
+              <strong>Most tender documents are free.</strong> Any fee is stated in the tender notice, and Vision Mentors never asks for payment to win a tender. Report suspicious requests to{' '}
+              <a href={`mailto:${site.tendersEmail}`} className="link-inline">{site.tendersEmail}</a>.
+            </span>
+          </p>
+
+          <div className="mt-7 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <FilterPills
+              label="Filter tenders by status"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'open', label: 'Open', count: counts.open },
+                { value: 'closed', label: 'Closed', count: counts.closed },
+                { value: 'awarded', label: 'Awarded', count: counts.awarded },
+              ]}
+            />
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative sm:w-[300px]">
+                <label htmlFor="tender-search" className="sr-only">Search by title or reference</label>
+                <Search size={16} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-slate" />
+                <input
+                  id="tender-search"
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search by title or reference"
+                  className="field-control rounded-full pl-10"
+                />
               </div>
-            </AnimationWrapper>
-
-            <div className="max-w-4xl mx-auto space-y-6">
-              {tenderProcessSteps.map((item, idx) => (
-                <AnimationWrapper key={item.step} animation="slide-up" delay={idx * 80}>
-                  <div className="flex gap-4 md:gap-6">
-                    <div className="flex-shrink-0">
-                      <div className="flex items-center justify-center h-10 w-10 rounded-full bg-primary text-white font-bold">
-                        {item.step}
-                      </div>
-                    </div>
-                    <div className="flex-1 pt-1 pb-6 border-b border-border last:border-0">
-                      <h3 className="font-semibold text-foreground mb-2">{item.title}</h3>
-                      <p className="text-muted-foreground">{item.description}</p>
-                    </div>
-                  </div>
-                </AnimationWrapper>
-              ))}
+              <label htmlFor="tender-category" className="sr-only">Category</label>
+              <select id="tender-category" value={category} onChange={(e) => setCategory(e.target.value)} className="field-control rounded-full sm:w-[170px]">
+                <option value="all">All categories</option>
+                {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
             </div>
           </div>
-        </section>
 
-        <section className="py-16 md:py-24 bg-muted">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-10">
-              <div>
-                <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-2">Open Tenders</h2>
-                <p className="text-muted-foreground">
-                  {openTenders.length > 0
-                    ? `${openTenders.length} active opportunit${openTenders.length === 1 ? 'y' : 'ies'} accepting submissions`
-                    : 'No open tenders at this time. Check back soon or subscribe for updates.'}
-                </p>
-              </div>
+          {/* Desktop table */}
+          <div className="mt-4 hidden overflow-hidden rounded-[22px] border border-line md:block">
+            <table className="w-full text-left text-[15px]">
+              <thead className="bg-mist-soft">
+                <tr className="eyebrow text-xs text-slate">
+                  <th scope="col" className="px-5 py-3.5 font-semibold">Reference</th>
+                  <th scope="col" className="px-3 py-3.5 font-semibold">Tender</th>
+                  <th scope="col" className="px-3 py-3.5 font-semibold">Closing date</th>
+                  <th scope="col" className="px-3 py-3.5 font-semibold">Status</th>
+                  <th scope="col" className="px-5 py-3.5 text-right font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((tender) => (
+                  <tr key={tender.id} className="border-t border-line">
+                    <td className="px-5 py-5 text-sm whitespace-nowrap text-slate">{tender.id}</td>
+                    <td className="px-3 py-5"><TenderTitle tender={tender} /></td>
+                    <td className="w-[200px] px-3 py-5"><ClosingCell tender={tender} /></td>
+                    <td className="px-3 py-5"><TenderStatus status={tender.status} /></td>
+                    <td className="px-5 py-5 text-right"><TenderActionButton tender={tender} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {rows.length === 0 && <p className="border-t border-line p-8 text-center text-slate">No tenders match this view. Check back soon or subscribe for alerts below.</p>}
+          </div>
+
+          {/* Phone cards */}
+          <ul className="mt-4 space-y-3 md:hidden">
+            {rows.map((tender) => (
+              <li key={tender.id} className="rounded-[22px] border border-line p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[13px] text-slate">{tender.id}</p>
+                  <TenderStatus status={tender.status} />
+                </div>
+                <div className="mt-2"><TenderTitle tender={tender} /></div>
+                <div className="mt-3 text-sm"><ClosingCell tender={tender} /></div>
+                <TenderActionButton tender={tender} className="mt-4 w-full" />
+              </li>
+            ))}
+            {rows.length === 0 && <li className="rounded-[22px] border border-line p-6 text-center text-slate">No tenders match this view. Check back soon or subscribe for alerts below.</li>}
+          </ul>
+
+          <p className="mt-3 text-[13px] text-slate">All times are East Africa Time (EAT). Late submissions will not be considered.</p>
+        </div>
+      </section>
+
+      <section className="section-y bg-mist-soft lg:py-[72px]">
+        <div className="container-site">
+          <h2 className="mb-2 text-ink">How to bid</h2>
+          <p className="mb-8 max-w-2xl text-slate">Our procurement follows a structured process to ensure integrity, competition, and value for money.</p>
+          <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {tenderProcessSteps.map((item, idx) => {
+              const last = idx === stepCount - 1
+              return (
+                <li key={item.step} className={cn('rounded-[22px] p-5', last ? 'on-dark bg-navy text-white' : 'bg-white')}>
+                  <p className={cn('stat text-[2rem]', last ? 'text-sun' : 'text-sky')}>{item.step.padStart(2, '0')}</p>
+                  <h3 className={cn('mt-2 font-sans text-[17px] font-semibold lg:text-[17px]', !last && 'text-ink')}>{item.title}</h3>
+                  <p className={cn('mt-1.5 text-sm leading-relaxed', last ? 'text-on-dark-muted' : 'text-slate')}>{item.description}</p>
+                </li>
+              )
+            })}
+          </ol>
+          <ul className="mt-4 grid gap-4 md:grid-cols-3">
+            {PRINCIPLES.map((item) => (
+              <li key={item.title} className="flex items-start gap-3 rounded-[22px] bg-white p-5">
+                <IconTile icon={item.icon} size={44} iconSize={20} />
+                <div>
+                  <h3 className="font-sans text-base font-semibold text-ink lg:text-base">{item.title}</h3>
+                  <p className="mt-0.5 text-sm leading-relaxed text-slate">{item.desc}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="section-y lg:pb-[64px]">
+        <div className="container-site grid items-start gap-8 lg:grid-cols-2">
+          <div className="rounded-[26px] bg-sun p-6 text-ink lg:p-10">
+            <h2 className="text-[2rem] lg:text-[2.25rem]">Register as a supplier</h2>
+            <p className="mt-3 text-[15px] leading-relaxed">
+              Registered businesses, NGOs, and consultants are welcome to hear about new opportunities first. While each tender has specific requirements, most submissions must include:
+            </p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-[15px]">
+              {SUBMISSION_REQUIREMENTS.map((req) => <li key={req}>{req}</li>)}
+            </ul>
+            <Button asChild variant="ink" className="mt-5">
+              <a href={`mailto:${site.tendersEmail}?subject=${encodeURIComponent('Supplier registration')}`}>Start registration</a>
+            </Button>
+            <div className="mt-6 border-t border-ink/25 pt-5">
               {alertSubmitted ? (
-                <p className="text-sm text-primary font-medium">You are subscribed to tender alerts.</p>
+                <p role="status" className="text-[15px] font-medium">You are subscribed to tender alerts.</p>
               ) : (
-                <form onSubmit={handleAlertSubmit} className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    type="email"
-                    required
-                    value={alertEmail}
-                    onChange={(e) => setAlertEmail(e.target.value)}
-                    placeholder="Email for alerts"
-                    className="px-3 py-2 text-sm border border-border rounded-lg bg-background"
-                  />
-                  <Button type="submit" variant="outline">
-                    <Mail size={16} />
-                    Get Tender Alerts
-                  </Button>
+                <form onSubmit={handleAlertSubmit}>
+                  <label htmlFor="tender-alerts" className="mb-1.5 block text-sm font-semibold">Get tender alerts by email</label>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      id="tender-alerts"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={alertEmail}
+                      onChange={(e) => setAlertEmail(e.target.value)}
+                      placeholder="you@company.co.ke"
+                      className="field-control flex-1 rounded-full border-ink/40"
+                    />
+                    <Button type="submit" variant="ink" className="min-h-12">Subscribe</Button>
+                  </div>
+                  {alertError && <p role="alert" className="mt-2 text-sm">{alertError}</p>}
                 </form>
               )}
-              {alertError && <p className="text-sm text-destructive mt-2">{alertError}</p>}
-            </div>
-
-            {openTenders.length > 0 ? (
-              <div className="space-y-6">
-                {openTenders.map((tender, idx) => (
-                  <AnimationWrapper key={tender.id} animation="slide-up" delay={idx * 100}>
-                    <Card className="p-6 md:p-8 border-2 border-primary/20 hover:border-primary/40 transition-colors">
-                      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-4">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-3 mb-2">
-                            <span className="text-sm font-mono text-primary font-semibold">{tender.id}</span>
-                            <StatusBadge status={tender.status} />
-                            <span className="text-xs px-2 py-1 rounded bg-secondary/10 text-secondary font-medium">
-                              {tender.category}
-                            </span>
-                            {tender.contractType && (
-                              <span className="text-xs px-2 py-1 rounded bg-primary/10 text-primary font-medium">
-                                {tender.contractType}
-                              </span>
-                            )}
-                          </div>
-                          <h3 className="text-xl md:text-2xl font-bold text-foreground">
-                            {tender.slug ? (
-                              <Link to={`/tenders/${tender.slug}`} className="hover:text-primary transition-colors">
-                                {tender.title}
-                              </Link>
-                            ) : (
-                              tender.title
-                            )}
-                          </h3>
-                        </div>
-                        <div className="flex flex-col sm:flex-row gap-2 shrink-0">
-                          {tender.slug && (
-                            <Button asChild variant="outline">
-                              <Link to={`/tenders/${tender.slug}`}>
-                                <FileText size={16} />
-                                View Full Notice
-                              </Link>
-                            </Button>
-                          )}
-                          <Button asChild className="bg-primary hover:bg-primary/90">
-                            <a href={`mailto:tenders@visionmentorsgroup.org?subject=Request%20Tender%20Documents%20-%20${encodeURIComponent(tender.id)}`}>
-                              <Download size={16} />
-                              Request Documents
-                            </a>
-                          </Button>
-                        </div>
-                      </div>
-
-                      <p className="text-muted-foreground mb-6">{tender.description}</p>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-                        <div>
-                          <p className="text-muted-foreground mb-1">Published</p>
-                          <p className="font-medium text-foreground">{formatDate(tender.published)}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground mb-1 flex items-center gap-1">
-                            <AlertCircle size={14} className="text-destructive" />
-                            Deadline
-                          </p>
-                          <p className="font-medium text-foreground">{formatDate(tender.deadline)}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground mb-1 flex items-center gap-1">
-                            <MapPin size={14} />
-                            Location
-                          </p>
-                          <p className="font-medium text-foreground">{tender.location}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground mb-1">Estimated Budget</p>
-                          <p className="font-medium text-foreground">{tender.budget ?? 'TBC'}</p>
-                        </div>
-                      </div>
-                    </Card>
-                  </AnimationWrapper>
-                ))}
-              </div>
-            ) : (
-              <Card className="p-12 text-center">
-                <FileText className="mx-auto text-muted-foreground mb-4" size={48} />
-                <p className="text-muted-foreground">There are currently no open tenders. Past awards are listed below.</p>
-              </Card>
-            )}
-          </div>
-        </section>
-
-        <section className="py-16 md:py-24">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-10">Closed & Awarded Tenders</h2>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className="py-3 pr-4 text-sm font-semibold text-foreground">Reference</th>
-                    <th className="py-3 pr-4 text-sm font-semibold text-foreground">Title</th>
-                    <th className="py-3 pr-4 text-sm font-semibold text-foreground">Category</th>
-                    <th className="py-3 pr-4 text-sm font-semibold text-foreground">Deadline</th>
-                    <th className="py-3 pr-4 text-sm font-semibold text-foreground">Status</th>
-                    <th className="py-3 text-sm font-semibold text-foreground">Awarded To</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pastTenders.map((tender) => (
-                    <tr key={tender.id} className="border-b border-border hover:bg-muted/50 transition-colors">
-                      <td className="py-4 pr-4 text-sm font-mono text-primary">{tender.id}</td>
-                      <td className="py-4 pr-4 text-sm text-foreground">{tender.title}</td>
-                      <td className="py-4 pr-4 text-sm text-muted-foreground">{tender.category}</td>
-                      <td className="py-4 pr-4 text-sm text-muted-foreground">{formatDate(tender.deadline)}</td>
-                      <td className="py-4 pr-4">
-                        <StatusBadge status={tender.status} />
-                      </td>
-                      <td className="py-4 text-sm text-muted-foreground">
-                        {tender.awardedTo || '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           </div>
-        </section>
 
-        <section className="py-16 md:py-24 bg-muted">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-              <div>
-                <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-6">Submission Requirements</h2>
-                <p className="text-muted-foreground mb-6">
-                  While each tender has specific requirements, most submissions must include the following:
-                </p>
-                <ul className="space-y-3">
-                  {[
-                    'Completed tender forms as provided in the document pack',
-                    'Certificate of incorporation or business registration',
-                    'Valid KRA PIN and tax compliance certificate',
-                    'Company profile and relevant experience (minimum 3 years)',
-                    'Technical proposal addressing all evaluation criteria',
-                    'Financial proposal in the prescribed format (sealed if required)',
-                    'Bid security or tender bond where specified',
-                  ].map((req) => (
-                    <li key={req} className="flex items-start gap-3">
-                      <CheckCircle size={18} className="text-primary flex-shrink-0 mt-0.5" />
-                      <span className="text-foreground text-sm">{req}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <Card className="p-8">
-                <h3 className="text-xl font-bold text-foreground mb-4">Procurement Contact</h3>
-                <p className="text-muted-foreground mb-6 text-sm">
-                  For tender document requests, clarifications, or procurement-related inquiries, contact our Procurement Unit during office hours (Mon–Fri, 9:00 AM – 5:00 PM EAT).
-                </p>
-                <div className="space-y-4 text-sm">
-                  <div className="flex items-start gap-3">
-                    <Mail size={18} className="text-primary mt-0.5" />
-                    <div>
-                      <p className="font-medium text-foreground">Email</p>
-                      <a href="mailto:tenders@visionmentorsgroup.org" className="text-primary hover:underline">
-                        tenders@visionmentorsgroup.org
-                      </a>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <Phone size={18} className="text-primary mt-0.5" />
-                    <div>
-                      <p className="font-medium text-foreground">Phone</p>
-                      <p className="text-muted-foreground">{site.phone}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3">
-                    <MapPin size={18} className="text-primary mt-0.5" />
-                    <div>
-                      <p className="font-medium text-foreground">Submission Address</p>
-                      <p className="text-muted-foreground">
-                        {site.name}<br />
-                        {site.address.line1}<br />
-                        {site.address.line2}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <Button asChild className="w-full mt-6">
-                  <Link to="/contact">General Inquiries</Link>
-                </Button>
-              </Card>
-            </div>
+          <div>
+            <h2 className="mb-5 text-[2rem] text-ink lg:text-[2.25rem]">Procurement documents</h2>
+            <ul className="space-y-3">
+              <li>
+                <DocRow title="Procurement Policy & Guidelines" meta="Governance · 2025" requestEmail={site.tendersEmail} />
+              </li>
+              <li className="rounded-[18px] border border-dashed border-field p-4 text-slate">
+                <Todo>add Supplier code of conduct, Supplier registration form and Anti-fraud &amp; whistleblowing policy</Todo>
+              </li>
+            </ul>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="py-16 md:py-24">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-12 text-center">Frequently Asked Questions</h2>
-            <div className="space-y-6">
-              {tenderFaqs.map((faq) => (
-                <Card key={faq.q} className="p-6 border-l-4 border-l-primary">
-                  <h3 className="font-semibold text-foreground mb-3">{faq.q}</h3>
-                  <p className="text-muted-foreground">{faq.a}</p>
-                </Card>
+      <section className="pb-16 lg:pb-[88px]">
+        <div className="container-site grid items-start gap-8 lg:grid-cols-2">
+          <div>
+            <h2 className="mb-5 text-[2rem] text-ink lg:text-[2.25rem]">Procurement FAQs</h2>
+            <Faq items={tenderFaqs} name="tender-faq" />
+          </div>
+          <div className="on-dark rounded-[26px] bg-navy p-6 text-white lg:p-10">
+            <h2 className="text-[2rem] lg:text-[2.25rem]">Procurement office</h2>
+            <p className="mt-2 text-on-dark-muted">
+              Questions about a tender? Quote the reference number. Office hours: Mon–Fri, 9:00 AM – 5:00 PM EAT.
+            </p>
+            <a href={`mailto:${site.tendersEmail}`} className="mt-3 inline-flex min-h-11 items-center font-semibold break-all text-sun underline underline-offset-3">{site.tendersEmail}</a>
+            <p>
+              {parsePhoneNumbers(site.phone).map((number) => (
+                <a key={number} href={phoneToHref(number)} className="mr-4 inline-flex min-h-11 items-center">{number}</a>
               ))}
+            </p>
+            <p className="mt-1 text-on-dark-muted">{site.name}<br />{site.address.line1}<br />{site.address.line2}</p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Button asChild variant="white" className="text-navy"><Link to="/contact">Contact procurement</Link></Button>
+              <Button asChild variant="outline-light">
+                <a href={directionsUrl(site.address.line1)} target="_blank" rel="noopener noreferrer">Get directions</a>
+              </Button>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
     </PageLayout>
   )
 }
