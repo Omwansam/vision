@@ -1,13 +1,18 @@
-# Deploying Vision Mentors Group — visionmentors.org
+# Deploying Vision Mentors Group — visionmentors.draftbitlabs.tech
 
 Production stack: **Docker Compose**, behind an **nginx edge proxy that this project does
 not own**, with **Cloudflare** in front for DNS and CDN.
 
 | URL | Service |
 |-----|---------|
-| https://visionmentors.org | Public website |
-| https://admin.visionmentors.org | Admin dashboard |
-| https://visionmentors.org/api/v1/… | API |
+| https://visionmentors.draftbitlabs.tech | Public website |
+| https://adminvision.draftbitlabs.tech | Admin dashboard |
+| https://visionmentors.draftbitlabs.tech/api/v1/… | API |
+
+Both hostnames are first-level subdomains of the DraftBit zone `draftbitlabs.tech`. That
+matters twice: Cloudflare's free Universal certificate covers `*.draftbitlabs.tech` but not
+deeper names (so `admin.visionmentors.draftbitlabs.tech` would not work proxied), and every
+**zone-wide** Cloudflare setting you change also changes `draftbitlabs.tech` itself — see §3.5.
 
 The API is **not** on a separate subdomain. Both frontends are built with
 `VITE_API_URL=/api/v1`, so the browser always calls the same origin it loaded from, and the
@@ -30,9 +35,9 @@ ports 80 and 443.
 Internet → Cloudflare → :80/:443 → fibi-proxy-1 (nginx, /opt/fibi/FIBI)
                                      ├─ fibicommunity.org        → FIBI stack
                                      ├─ draftbitlabs.tech        → DraftBit stack
-                                     ├─ visionmentors.org        → dan-website ─┐
-                                     └─ admin.visionmentors.org  → dan-admin ───┤
-                                        /api/ /uploads/ /branding/ → dan-backend ┘
+                                     ├─ visionmentors.draftbitlabs.tech → dan-website ─┐
+                                     └─ adminvision.draftbitlabs.tech   → dan-admin ───┤
+                                        /api/ /uploads/ /branding/      → dan-backend ┘
                                                                         │
                                             dan-postgres ───────────────┘
                                             uploads volume ─────────────┘
@@ -147,10 +152,10 @@ POSTGRES_USER=dan
 POSTGRES_DB=vision
 JWT_EXPIRES_IN=7d
 
-FRONTEND_URL=https://visionmentors.org,https://admin.visionmentors.org
+FRONTEND_URL=https://visionmentors.draftbitlabs.tech,https://adminvision.draftbitlabs.tech
 VITE_API_URL=/api/v1
-WEBSITE_URL=https://visionmentors.org
-BACKEND_URL=https://visionmentors.org
+WEBSITE_URL=https://visionmentors.draftbitlabs.tech
+BACKEND_URL=https://visionmentors.draftbitlabs.tech
 
 SEED_ADMIN_EMAIL=admin@visionmentorsgroup.org
 SEED_ADMIN_PASSWORD=<set this — the seed silently falls back to `changeme123`>
@@ -220,8 +225,8 @@ scheduled.**
 
 Issuance is HTTP-01 against the shared webroot, so the challenge has to reach this origin:
 
-1. In Cloudflare, point `@`, `www` and `admin` at the server IP and set all three to
-   **DNS only (grey cloud)**. With the orange cloud on, Cloudflare answers the challenge at
+1. In Cloudflare's `draftbitlabs.tech` zone, add A records `visionmentors` and
+   `adminvision` pointing at the server IP, both **DNS only (grey cloud)**. With the orange cloud on, Cloudflare answers the challenge at
    its own edge, or redirects it to a port 443 that has no certificate yet.
 2. Install `10-dan-http.conf` only. Its `/.well-known/acme-challenge/` block must sit
    **above** the HTTPS redirect and must never be redirected — renewal happens exactly when
@@ -233,7 +238,8 @@ docker run --rm \
   -v fibi_letsencrypt_certs:/etc/letsencrypt \
   -v fibi_certbot_webroot:/var/www/certbot \
   certbot/certbot:latest certonly --webroot -w /var/www/certbot \
-  -d visionmentors.org -d www.visionmentors.org -d admin.visionmentors.org \
+  --cert-name visionmentors.draftbitlabs.tech \
+  -d visionmentors.draftbitlabs.tech -d adminvision.draftbitlabs.tech \
   --email <a mailbox you read> --agree-tos --no-eff-email
 ```
 
@@ -247,8 +253,10 @@ mv /srv/dan/deploy/vhosts-pending/20-dan-https.conf /srv/dan/deploy/vhosts/
 docker exec fibi-proxy-1 nginx -t && docker exec fibi-proxy-1 nginx -s reload
 ```
 
-5. Back in Cloudflare: re-enable the orange cloud on all three records, set SSL/TLS mode to
-   **Full (strict)**, and turn on **Always Use HTTPS**.
+5. Back in Cloudflare: re-enable the orange cloud on both records. SSL/TLS mode and
+   **Always Use HTTPS** are zone-wide and also govern `draftbitlabs.tech` itself, so do not
+   flip them for this site alone: if the zone is not already on **Full (strict)**, add a
+   Configuration Rule scoped to these two hostnames that sets SSL to Full (strict) instead.
 
 The HTTPS vhost is kept in a separate file from the HTTP one, and staged in
 `vhosts-pending/` until the certificate exists, for one reason: **nginx refuses to start
@@ -256,12 +264,20 @@ when a server block names a certificate that is not on disk.** Installing it ear
 just break this site — it stops the shared proxy from booting and takes
 `fibicommunity.org` and `draftbitlabs.tech` down with it.
 
+The certificate lineage is named `visionmentors.draftbitlabs.tech` (that is what
+`--cert-name` sets), so the vhost reads
+`/etc/letsencrypt/live/visionmentors.draftbitlabs.tech/`. Keep `--cert-name` on any
+re-issue: without it, certbot starts a new lineage with a `-0001` suffix whenever the domain
+list differs from an existing one, and the vhost keeps reading the old directory.
+
 ### 3.6 Cloudflare cache
 
-Rules → Cache Rules:
+Rules → Cache Rules, in the `draftbitlabs.tech` zone. Scope every rule to this site's two
+hostnames, or it also applies to DraftBit's own site:
 
-- URI Path starts with `/api/` → **Bypass cache**
-- URI Path starts with `/uploads/` → **Bypass cache**
+- Hostname is in {`visionmentors.draftbitlabs.tech` `adminvision.draftbitlabs.tech`}
+  **and** URI Path starts with `/api/` → **Bypass cache**
+- Same hostnames **and** URI Path starts with `/uploads/` → **Bypass cache**
 
 The `/uploads/` bypass gives up edge caching for uploaded media, but avoids stale images
 after an admin replaces a file under the same name.
@@ -288,7 +304,7 @@ Rebuilds need **no proxy reload**. The vhosts pass the `dan-*` names to `proxy_p
 variables, so the shared proxy re-resolves them per request (Docker DNS, 30s TTL) and follows
 containers to their new IPs. Do not convert them back to `upstream` blocks: those resolve once
 at startup, and after a rebuild Docker can hand the website's old IP to the admin container —
-which once made visionmentors.org serve the admin app until the proxy was reloaded.
+which once made the public site serve the admin app until the proxy was reloaded.
 
 `docker compose down` / `stop` / `restart` are all **safe** here: the `proxy` service is
 profile-disabled, so compose in this directory cannot touch the shared edge. (Earlier notes
@@ -382,7 +398,8 @@ the variable-based `proxy_pass` from `deploy/shared-proxy/vhosts/`.
 A bare service name has crept back into a config. Re-run the alias check in §1.
 
 **CORS errors.** `FRONTEND_URL` must list exact origins, no trailing slash, then
-`docker compose restart backend`.
+`docker compose up -d backend`. Not `restart`: that reuses the container as it was created
+and never re-reads `.env`.
 
 **Images missing after a deploy.** `docker compose exec backend node scripts/import-content.js`
 — and check its output says `Updated 3 program(s).`, not zero (§3.4).

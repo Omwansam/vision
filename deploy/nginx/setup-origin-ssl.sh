@@ -16,8 +16,8 @@ fi
 openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
   -keyout "${SSL_DIR}/origin.key" \
   -out "${SSL_DIR}/origin.crt" \
-  -subj "/CN=visionmentors.org/O=Vision Mentors Group" \
-  -addext "subjectAltName=DNS:visionmentors.org,DNS:www.visionmentors.org,DNS:admin.visionmentors.org"
+  -subj "/CN=visionmentors.draftbitlabs.tech/O=Vision Mentors Group" \
+  -addext "subjectAltName=DNS:visionmentors.draftbitlabs.tech,DNS:adminvision.draftbitlabs.tech"
 
 chmod 600 "${SSL_DIR}/origin.key"
 echo "Created ${SSL_DIR}/origin.crt and origin.key"
